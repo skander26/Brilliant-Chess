@@ -51,7 +51,7 @@ export function getAproxMemory() {
     const userAgent = navigator.userAgent;
 
     if (/android/i.test(userAgent)) {
-        return 1 * 1024
+        return 512
     }
 
     if (/iphone|ipad|ipod/i.test(userAgent)) {

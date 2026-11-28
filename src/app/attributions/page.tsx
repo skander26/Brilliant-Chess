@@ -7,8 +7,11 @@ import Link from "next/link";
 export default function Attributions() {
     return (
         <div className="flex-grow h-full w-full max-w-[1400px] mx-auto">
-            <header>
-                <h1 className="text-4xl font-extrabold mx-auto mt-6 flex flex-row items-center gap-4 w-fit"><License draggable size={35} class="fill-foreground" />Attributions</h1>
+            <header className="relative flex items-center justify-center mt-6 px-3">
+                <Link href="/" className="absolute left-3 px-3 py-1.5 rounded-borderRoundness bg-backgroundBox hover:bg-backgroundBoxHover text-sm font-bold text-foreground hover:text-foregroundHighlighted transition-colors">
+                    ← Back
+                </Link>
+                <h1 className="text-4xl font-extrabold flex flex-row items-center gap-4 w-fit"><License draggable size={35} class="fill-foreground" />Attributions</h1>
             </header>
             <main className="grid mt-4 attributionsTwoColumns:grid-cols-3 attributionsOneColumn:grid-cols-2 grid-cols-1 attributionsTwoColumns:p-6 attributionsTwoColumns:gap-6 p-3 gap-3">
                 <section className="bg-backgroundBox p-6 w-full rounded-borderRoundness">

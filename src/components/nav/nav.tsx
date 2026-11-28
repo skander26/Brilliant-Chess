@@ -29,7 +29,7 @@ export default function Nav() {
     }
 
     const topLinks: TopLink[] = [
-        { label: "Settings", hover: openSettings, icon: `${process.env.NEXT_PUBLIC_BASE_PATH}/images/setting.svg`, role: "button" },
+        { label: "Settings", click: toggleSettings, hover: openSettingsOnHover, icon: `${process.env.NEXT_PUBLIC_BASE_PATH}/images/setting.svg`, role: "button" },
     ]
 
     interface BotLinks {
@@ -43,8 +43,14 @@ export default function Nav() {
         { label: "Attributions", href: "/attributions", icon: (props: {className: string}) => <Licenses class={props.className} /> },
     ]
 
-    function openSettings() {
-        setOpenedMenu("settings")
+    function openSettingsOnHover() {
+        if (typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches) {
+            setOpenedMenu("settings")
+        }
+    }
+
+    function toggleSettings() {
+        setOpenedMenu(prev => prev === "settings" ? null : "settings")
     }
 
     function closeMenu() {
@@ -52,7 +58,7 @@ export default function Nav() {
     }
 
     useEffect(() => {
-        function handleClick(e: MouseEvent) {
+        function handleClick(e: PointerEvent) {
             if (
                 !menuRef.current?.contains(e.target as Node)
                 &&
@@ -64,9 +70,9 @@ export default function Nav() {
             }
         }
 
-        document.addEventListener('mousedown', handleClick)
+        document.addEventListener('pointerdown', handleClick)
 
-        return () => document.removeEventListener('mousedown', handleClick)
+        return () => document.removeEventListener('pointerdown', handleClick)
     }, [])
 
     return (
@@ -89,7 +95,7 @@ export default function Nav() {
                 <div className="flex navTop:flex-col flex-row text-sm font-bold navTop:w-full navTop:h-fit">
                     {botLinks.map((link, i) => {
                         return (
-                            <Link draggable={false} key={i} target="_blank" href={link.href} className="flex flex-row gap-2 h-full navTop:h-fit reduceNav:px-3 reduceNav:justify-start justify-center items-center navTop:py-2 p-2 group hover:bg-backgroundBoxHover text-foregroundGrey hover:text-foregroundHighlighted transition-colors">
+                            <Link draggable={false} key={i} target={link.href.startsWith("http") ? "_blank" : undefined} href={link.href} className="flex flex-row gap-2 h-full navTop:h-fit reduceNav:px-3 reduceNav:justify-start justify-center items-center navTop:py-2 p-2 group hover:bg-backgroundBoxHover text-foregroundGrey hover:text-foregroundHighlighted transition-colors">
                                 <link.icon className="fill-foregroundGrey transition-colors group-hover:fill-foregroundHighlighted" />
                                 <span className="reduceNav:block hidden">{link.label}</span>
                             </Link>

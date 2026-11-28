@@ -262,15 +262,15 @@ function Coronation(props: { white: boolean, column: number, coroningWhite: bool
     ]
 
     useEffect(() => {
-        function clickClearCoronation(e: MouseEvent) {
+        function clickClearCoronation(e: PointerEvent) {
             if (coronationRef.current?.contains(e.target as Node)) return
 
             clearCoronation()
         }
 
-        document.addEventListener('mousedown', clickClearCoronation)
+        document.addEventListener('pointerdown', clickClearCoronation)
 
-        return () => document.removeEventListener('mousedown', clickClearCoronation)
+        return () => document.removeEventListener('pointerdown', clickClearCoronation)
     }, [])
 
     const color = coroningWhite ? WHITE : BLACK
@@ -284,24 +284,25 @@ function Coronation(props: { white: boolean, column: number, coroningWhite: bool
                 </div>
             ))}
             <div onClick={clearCoronation} className="bg-neutral-200 w-full flex justify-center items-center" style={{ height: squareSize / 2 }}>
-                <Image draggable={false} src="/images/cross.svg" alt="cancel" width={squareSize / 4.5} height={squareSize / 4.5} />
+                <Image draggable={false} src={`${process.env.NEXT_PUBLIC_BASE_PATH}/images/cross.svg`} alt="cancel" width={squareSize / 4.5} height={squareSize / 4.5} />
             </div>
         </div>
     )
 }
 
-function Piece(props: { squareSize: number, pieceRef: RefObject<HTMLDivElement>, castleRookRef: RefObject<HTMLDivElement>, moved: boolean, isCastleRook: boolean, pieceColor: Color, pieceSymbol: PieceSymbol, drag: drag, setDrag: (dragging: drag) => void, id: string, boardRef: RefObject<HTMLDivElement>, setPlaying: (playing: boolean) => void, isCoronating: boolean }) {
-    const { boardRef, pieceRef, castleRookRef, moved, isCastleRook, pieceColor, pieceSymbol, drag, setDrag, id, squareSize, setPlaying, isCoronating } = props
+function Piece(props: { squareSize: number, pieceRef: RefObject<HTMLDivElement>, castleRookRef: RefObject<HTMLDivElement>, moved: boolean, isCastleRook: boolean, pieceColor: Color, pieceSymbol: PieceSymbol, drag: drag, setDrag: (dragging: drag) => void, id: string, boardRef: RefObject<HTMLDivElement>, setPlaying: (playing: boolean) => void, isCoronating: boolean, white: boolean, onDropSquare: (fromSquare: string, toSquare: string) => void }) {
+    const { boardRef, pieceRef, castleRookRef, moved, isCastleRook, pieceColor, pieceSymbol, drag, setDrag, id, squareSize, setPlaying, isCoronating, white, onDropSquare } = props
 
     const [movement, setMovement] = useState({ x: 0, y: 0 })
     const wasSelectedRef = useRef(false)
 
     if (isCoronating) return
 
-    function handlePieceDragStart(e: React.MouseEvent) {
-        if (e.button !== 0) return
+    function handlePieceDragStart(e: React.PointerEvent) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return
 
         wasSelectedRef.current = drag.id === id
+        const activePointerId = e.pointerId
 
         const element = e.currentTarget
         const elemenRect = element.getBoundingClientRect()
@@ -309,36 +310,40 @@ function Piece(props: { squareSize: number, pieceRef: RefObject<HTMLDivElement>,
         const startPosition = { x: elemenRect.x + elemenRect.width / 2, y: elemenRect.y + elemenRect.height / 2 }
 
         function cleanUp() {
-            document.removeEventListener('mousedown', pieceDragCancel)
-            document.removeEventListener('mousemove', pieceDrag)
-            document.removeEventListener('mouseup', pieceDragStop)
+            document.removeEventListener('pointerdown', pieceDragCancel)
+            document.removeEventListener('pointermove', pieceDrag)
+            document.removeEventListener('pointerup', pieceDragStop)
+            document.removeEventListener('pointercancel', pieceDragCancel)
             document.body.style.cursor = ''
         }
 
-        function pieceDragCancel() {
+        function pieceDragCancel(ev: PointerEvent) {
+            if (ev.type === 'pointerdown' && ev.pointerId === activePointerId) return
+
             setMovement({ x: 0, y: 0 })
             setDrag({ is: false, id: '' })
 
             cleanUp()
         }
 
-        function pieceDrag(e: MouseEvent) {
-            if (e.button !== 0) return
+        function pieceDrag(ev: PointerEvent) {
+            if (ev.pointerId !== activePointerId) return
 
-            handlePieceDrag(e, startPosition)
+            handlePieceDrag(ev, startPosition)
         }
 
-        function pieceDragStop(e: MouseEvent) {
-            if (e.button !== 0) return
+        function pieceDragStop(ev: PointerEvent) {
+            if (ev.pointerId !== activePointerId) return
 
-            handlePieceDragStop(e, startPosition)
+            handlePieceDragStop(ev, startPosition)
 
             cleanUp()
         }
 
-        document.addEventListener('mousedown', pieceDragCancel)
-        document.addEventListener('mousemove', pieceDrag)
-        document.addEventListener('mouseup', pieceDragStop)
+        document.addEventListener('pointerdown', pieceDragCancel)
+        document.addEventListener('pointermove', pieceDrag)
+        document.addEventListener('pointerup', pieceDragStop)
+        document.addEventListener('pointercancel', pieceDragCancel)
 
         document.body.style.cursor = 'grabbing'
 
@@ -352,31 +357,48 @@ function Piece(props: { squareSize: number, pieceRef: RefObject<HTMLDivElement>,
         setDrag({ is: true, id })
     }
 
-    function handlePieceDrag(e: MouseEvent, startPosition: { x: number, y: number }) {
+    function handlePieceDrag(e: PointerEvent, startPosition: { x: number, y: number }) {
         const board = boardRef.current
 
         if (!board) return
 
-        const limits = {
-            min: {
-                x: board.offsetLeft,
-                y: board.offsetTop,
-            },
-            max: {
-                x: board.offsetLeft + board.offsetWidth,
-                y: board.offsetTop + board.offsetHeight,
-            },
-        }
+        const rect = board.getBoundingClientRect()
 
         const movement = {
-            x: Math.min(Math.max(e.clientX, limits.min.x), limits.max.x) - startPosition.x,
-            y: Math.min(Math.max(e.clientY, limits.min.y), limits.max.y) - startPosition.y,
+            x: Math.min(Math.max(e.clientX, rect.left), rect.right) - startPosition.x,
+            y: Math.min(Math.max(e.clientY, rect.top), rect.bottom) - startPosition.y,
         }
 
         setMovement(movement)
     }
 
-    function handlePieceDragStop(e: MouseEvent, startPosition: { x: number, y: number }) {
+    function handlePieceDragStop(e: PointerEvent, startPosition: { x: number, y: number }) {
+        const board = boardRef.current
+        let droppedSquare: string | null = null
+
+        if (board) {
+            const rect = board.getBoundingClientRect()
+            const relX = e.clientX - rect.left
+            const relY = e.clientY - rect.top
+            if (relX >= 0 && relX < rect.width && relY >= 0 && relY < rect.height) {
+                const colIdx = Math.min(7, Math.max(0, Math.floor(relX / squareSize)))
+                const rowIdx = Math.min(7, Math.max(0, Math.floor(relY / squareSize)))
+                const col = white ? colIdx : 7 - colIdx
+                const row = white ? rowIdx : 7 - rowIdx
+                const targetSquare = getSquareId(col, row)
+                if (targetSquare !== id) {
+                    droppedSquare = targetSquare
+                }
+            }
+        }
+
+        if (droppedSquare) {
+            setMovement({ x: 0, y: 0 })
+            setDrag({ is: false, id: '' })
+            onDropSquare(id, droppedSquare)
+            return
+        }
+
         const movement = {
             x: e.clientX - startPosition.x,
             y: e.clientY - startPosition.y,
@@ -394,9 +416,9 @@ function Piece(props: { squareSize: number, pieceRef: RefObject<HTMLDivElement>,
     return (
         <div
             data-dontcleandrag={true}
-            onMouseDown={handlePieceDragStart}
+            onPointerDown={handlePieceDragStart}
             ref={moved ? pieceRef : (isCastleRook ? castleRookRef : null)}
-            className="w-full relative h-full z-[20] cursor-grab"
+            className="w-full relative h-full z-[20] cursor-grab touch-none"
             style={{ top: movement.y || '', left: movement.x || '', zIndex: drag.is && drag.id === id ? 100 : '' }}
         >
             <PieceSVG className="*:pointer-events-none" dataset={{"dontcleandrag": true}} piece={pieceSymbol} color={pieceColor} size={squareSize} />
@@ -540,18 +562,10 @@ export default function Board(props: { cleanArrows: () => void, sacrifice?: bool
         return filteredHighlightStyle
     }
 
-    async function handleMovePiece(e: React.MouseEvent, toSquare: string) {
-        if (e.button !== 0) return
-        if (!drag.id) return
-
-        const animation = e.type === "mousedown" ? true : false
-
+    function executeMove(from: string, to: string, animation: boolean) {
         setTimeout(() => setDrag({ is: false, id: '' }), 0)
 
         if (analyzingMove) return
-
-        const from = drag.id
-        const to = toSquare
 
         const formattedFrom = formatSquare(from)
         const formattedTo = formatSquare(to)
@@ -563,18 +577,32 @@ export default function Board(props: { cleanArrows: () => void, sacrifice?: bool
         }
     }
 
+    function handleDropSquare(from: string, to: string) {
+        const legal = chess.moves({ square: from as Square, verbose: true }).some(m => m.to === to)
+        if (!legal) return
+
+        executeMove(from, to, false)
+    }
+
+    async function handleMovePiece(e: React.PointerEvent, toSquare: string) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return
+        if (!drag.id || drag.is) return
+
+        executeMove(drag.id, toSquare, true)
+    }
+
     function cleanDrag(target: HTMLElement) {
         if (target.dataset.dontcleandrag) return
 
         setDrag({ id: '', is: false })
     }
 
-    function handleMouseDown(e: React.MouseEvent) {
+    function handlePointerDown(e: React.PointerEvent) {
         if (drag.is) return
 
         cleanDrag(e.target as HTMLElement)
 
-        if (e.button === 2) {
+        if (e.pointerType === 'mouse' && e.button === 2) {
             e.preventDefault()
             const element = e.currentTarget
             const elementRect = element.getBoundingClientRect()
@@ -652,7 +680,7 @@ export default function Board(props: { cleanArrows: () => void, sacrifice?: bool
     const adaptedCoronationSquare = coronation.movement[0] ? adaptSquare(coronation.movement[0]) : null
 
     return (
-        <div ref={boardRef} onContextMenu={e => e.preventDefault()} onMouseDown={handleMouseDown} onMouseUp={handleMouseUp} className="grid w-fit h-fit relative" style={{ gridTemplateColumns: `repeat(8, ${squareSize}px)`, pointerEvents: drag.is ? 'none' : 'unset' }}>
+        <div ref={boardRef} onContextMenu={e => e.preventDefault()} onPointerDown={handlePointerDown} onMouseUp={handleMouseUp} className="grid w-fit h-fit relative touch-none" style={{ gridTemplateColumns: `repeat(8, ${squareSize}px)`, pointerEvents: drag.is ? 'none' : 'unset' }}>
             {
                 (() => {
                     const squares: JSX.Element[] = []
@@ -754,6 +782,8 @@ export default function Board(props: { cleanArrows: () => void, sacrifice?: bool
                                     pieceSymbol={pieceType}
                                     boardRef={boardRef}
                                     isCoronating={coronation.choosing && adaptedCoronationSquare?.col === columnNumber && adaptedCoronationSquare?.row === rowNumber}
+                                    white={white}
+                                    onDropSquare={handleDropSquare}
                                 />
                             }
 
@@ -761,9 +791,9 @@ export default function Board(props: { cleanArrows: () => void, sacrifice?: bool
 
                             const legalMove = legalMoves.includes(squareId as Square) ? (
                                 piece ?
-                                    <div onMouseEnter={() => setHoverDrag(squareId)} onMouseLeave={() => setHoverDrag('')} onMouseDown={(e) => handleMovePiece(e, squareId)} onMouseUp={(e) => handleMovePiece(e, squareId)} className="absolute w-full h-full z-[40] top-0 left-0 cursor-grab pointer-events-auto"><div style={{ borderWidth: squareSize * 0.12 }} className="border-black opacity-[15%] w-full h-full rounded-full" /></div>
+                                    <div onMouseEnter={() => setHoverDrag(squareId)} onMouseLeave={() => setHoverDrag('')} onPointerDown={(e) => handleMovePiece(e, squareId)} className="absolute w-full h-full z-[40] top-0 left-0 cursor-grab pointer-events-auto"><div style={{ borderWidth: squareSize * 0.12 }} className="border-black opacity-[15%] w-full h-full rounded-full" /></div>
                                 :
-                                    <div onMouseEnter={() => setHoverDrag(squareId)} onMouseLeave={() => setHoverDrag('')} onMouseDown={(e) => handleMovePiece(e, squareId)} onMouseUp={(e) => handleMovePiece(e, squareId)} style={{ opacity: showLegalMoves ? '' : 0 }} className="absolute w-full h-full z-[40] top-0 left-0 flex justify-center items-center pointer-events-auto"><div className="bg-black opacity-[15%] w-[30%] h-[30%] rounded-full" /></div>
+                                    <div onMouseEnter={() => setHoverDrag(squareId)} onMouseLeave={() => setHoverDrag('')} onPointerDown={(e) => handleMovePiece(e, squareId)} style={{ opacity: showLegalMoves ? '' : 0 }} className="absolute w-full h-full z-[40] top-0 left-0 flex justify-center items-center pointer-events-auto"><div className="bg-black opacity-[15%] w-[30%] h-[30%] rounded-full" /></div>
                             ) : null
 
                             squares.push(<div data-square={squareId} key={squareId} style={{ height: squareSize + 'px', width: squareSize + 'px', fontSize: guideSize, backgroundColor: bgColor }} className={`font-bold relative ${rounded}`}>{squareNumGuide}{squareLetterGuide}{piece}{highlighted}{resultIcon ? null : highlightedIcon}{resultIcon}{hoverDragSquare}{legalMove}</div>)
